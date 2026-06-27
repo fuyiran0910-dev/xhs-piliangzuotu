@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小红书图文批量生成工具</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">X</div>
+          <div>
+            <h1>小红书图文批量生成</h1>
+            <p>封面 · 拼图 · 文档转图</p>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-item active" data-view="cover" type="button">封面生成</button>
+          <button class="nav-item" data-view="collage" type="button">拼图生成</button>
+          <button class="nav-item" data-view="documents" type="button">文档转图片</button>
+          <button class="nav-item" data-view="templates" type="button">模板库</button>
+        </nav>
+
+        <div class="status-box">
+          <span class="status-dot"></span>
+          <div>
+            <strong>本地原型</strong>
+            <p>PDF 和图片优先本地处理</p>
+          </div>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <section class="topbar">
+          <div>
+            <h2 id="viewTitle">封面生成</h2>
+            <p id="viewSubtitle">输入参考模板 URL 和新文案，直接生成成品封面。</p>
+          </div>
+          <button id="downloadActive" class="primary-action" type="button" disabled>下载当前图</button>
+        </section>
+
+        <section id="coverView" class="view active">
+          <div class="tool-grid">
+            <section class="panel controls-panel">
+              <h3>输入</h3>
+              <label class="file-drop" for="templateInput">
+                <input id="templateInput" type="file" accept="image/*" />
+                <span>上传参考模板</span>
+                <small>JPG / PNG / WEBP</small>
+              </label>
+
+              <label class="field">
+                <span>文案提示词</span>
+                <textarea id="coverPrompt" rows="4">高一暑假衔接讲义 外研版英语</textarea>
+              </label>
+
+              <label class="field">
+                <span>火山参考图 URL</span>
+                <input id="seedreamImageUrl" type="url" placeholder="https://.../template.png" />
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>生成数量</span>
+                  <input id="coverCount" type="number" min="1" max="12" value="6" />
+                </label>
+                <label class="field">
+                  <span>导出比例</span>
+                  <select id="coverRatio">
+                    <option value="3:4">3:4</option>
+                    <option value="4:5">4:5</option>
+                    <option value="1:1">1:1</option>
+                    <option value="9:16">9:16</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="segmented" role="group" aria-label="模板选择方式">
+                <button class="selected" data-template-mode="manual" type="button">手动</button>
+                <button data-template-mode="random" type="button">随机</button>
+              </div>
+
+              <button id="generateCovers" class="primary-action full" type="button">根据模板生成成品图</button>
+              <p id="seedreamStatus" class="helper-text">当前使用火山 Seedream 直接参考模板生成成品图；参考图需要公网 URL。</p>
+            </section>
+
+            <section class="panel preview-panel">
+              <div class="panel-heading">
+                <h3>模板预览</h3>
+                <span id="modeBadge" class="badge muted">等待上传</span>
+              </div>
+              <div class="preview-stack">
+                <div class="canvas-frame">
+                  <canvas id="templateCanvas" width="360" height="480"></canvas>
+                </div>
+                <div class="quality-details">
+                  <div>
+                    <span>模板来源</span>
+                    <strong id="textBoxCount">未设置</strong>
+                  </div>
+                  <div>
+                    <span>生成方式</span>
+                    <strong>Seedream 直出</strong>
+                  </div>
+                  <div>
+                    <span>模板状态</span>
+                    <strong id="templateStatus">未上传</strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel editor-panel">
+              <h3>当前结果文字</h3>
+              <label class="field">
+                <span>主标题</span>
+                <textarea id="activeTitle" rows="3" disabled></textarea>
+              </label>
+              <label class="field">
+                <span>副标题</span>
+                <input id="activeSubtitle" type="text" disabled />
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>主色</span>
+                  <input id="activeColor" type="color" value="#111111" disabled />
+                </label>
+                <label class="field">
+                  <span>强调色</span>
+                  <input id="activeAccent" type="color" value="#e64a19" disabled />
+                </label>
+              </div>
+              <button id="applyTextEdits" class="secondary-action full" type="button" disabled>应用文字修改</button>
+            </section>
+          </div>
+
+          <section class="panel results-panel">
+            <div class="panel-heading">
+              <h3>生成结果</h3>
+              <button id="downloadAllCovers" class="secondary-action" type="button" disabled>逐张下载</button>
+            </div>
+            <div id="coverResults" class="result-grid empty-state">上传模板后生成封面</div>
+          </section>
+        </section>
+
+        <section id="collageView" class="view">
+          <div class="tool-grid collage-grid">
+            <section class="panel controls-panel">
+              <div class="panel-heading">
+                <h3>拼图设置</h3>
+                <span id="collageStatus" class="badge muted">等待上传</span>
+              </div>
+              <label class="file-drop" for="collageInput">
+                <input id="collageInput" type="file" accept="image/*" multiple />
+                <span>上传拼图图片</span>
+                <small>最多处理 50 张，上传后自动生成</small>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>页面类型</span>
+                  <select id="collageType">
+                    <option value="B">目录页 B</option>
+                    <option value="C">内容页 C</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>导出比例</span>
+                  <select id="collageRatio">
+                    <option value="3:4">3:4</option>
+                    <option value="4:5">4:5</option>
+                    <option value="1:1">1:1</option>
+                    <option value="9:16">9:16</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="option-box">
+                <label class="checkbox-field">
+                  <input id="collageTitleEnabled" type="checkbox" checked />
+                  <span>添加标题</span>
+                </label>
+                <label class="field">
+                  <span>标题文字</span>
+                  <input id="collageTitle" type="text" value="目录预览" />
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>布局</span>
+                  <select id="collageLayout">
+                    <option value="2v">上下二拼</option>
+                    <option value="2h">左右二拼</option>
+                    <option value="4">4 拼</option>
+                    <option value="6">6 拼</option>
+                    <option value="9">9 拼</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>拼图顺序</span>
+                  <select id="collageOrder">
+                    <option value="sequence">按上传顺序</option>
+                    <option value="random">随机拼图</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>间距</span>
+                  <input id="collageGap" type="number" min="0" max="80" value="24" />
+                </label>
+                <label class="field">
+                  <span>边框宽度</span>
+                  <input id="collageBorder" type="number" min="0" max="80" value="32" />
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>圆角</span>
+                  <input id="collageRadius" type="number" min="0" max="80" value="22" />
+                </label>
+                <label class="field">
+                  <span>背景色</span>
+                  <input id="collageBg" type="color" value="#f5f1eb" />
+                </label>
+              </div>
+
+              <button id="generateCollages" class="primary-action full" type="button" disabled>生成拼图</button>
+            </section>
+
+            <section class="panel results-panel collage-results-panel">
+              <div class="panel-heading">
+                <h3>拼图结果</h3>
+                <div class="panel-actions">
+                  <button id="downloadAllCollages" class="secondary-action" type="button" disabled>逐张下载</button>
+                  <button id="saveCollagesToFolder" class="secondary-action" type="button" disabled>选择文件夹保存</button>
+                </div>
+              </div>
+              <div id="collageResults" class="result-grid empty-state">上传图片后自动生成拼图</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="documentsView" class="view">
+          <div class="tool-grid document-grid">
+            <section class="panel controls-panel">
+              <h3>文档输入</h3>
+              <label class="file-drop" for="documentInput">
+                <input
+                  id="documentInput"
+                  type="file"
+                  accept="application/pdf,.pdf,.doc,.docx,.ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                  multiple
+                />
+                <span>上传 PDF / Word / PPT</span>
+                <small>PDF 本地渲染，Word / PPT 自动转 PDF</small>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>导出模式</span>
+                  <select id="documentMode">
+                    <option value="original">原始页面比例</option>
+                    <option value="xhs">小红书比例画布</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>小红书比例</span>
+                  <select id="documentRatio">
+                    <option value="3:4">3:4</option>
+                    <option value="4:5">4:5</option>
+                    <option value="1:1">1:1</option>
+                    <option value="9:16">9:16</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>清晰度</span>
+                  <select id="documentScale">
+                    <option value="1">1x</option>
+                    <option value="2" selected>2x</option>
+                    <option value="3">3x</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>格式</span>
+                  <select id="documentFormat">
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPG</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="field">
+                <span>导出命名</span>
+                <select id="documentNameType">
+                  <option value="B">目录 B</option>
+                  <option value="C">内容 C</option>
+                </select>
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>起始页</span>
+                  <input id="documentStartPage" type="number" min="1" value="1" />
+                </label>
+                <label class="field">
+                  <span>结束页</span>
+                  <input id="documentEndPage" type="number" min="1" value="1" />
+                </label>
+              </div>
+
+              <label class="field">
+                <span>画布背景</span>
+                <input id="documentBg" type="color" value="#f7f7f4" />
+              </label>
+
+              <div class="document-actions">
+                <button id="selectAllDocumentPages" class="secondary-action" type="button" disabled>全选</button>
+                <button id="selectOddDocumentPages" class="secondary-action" type="button" disabled>奇数页</button>
+                <button id="selectEvenDocumentPages" class="secondary-action" type="button" disabled>偶数页</button>
+              </div>
+
+              <button id="renderDocuments" class="primary-action full" type="button" disabled>生成页面图片</button>
+            </section>
+
+            <section class="panel document-preview-panel">
+              <div class="panel-heading">
+                <h3>页面预览</h3>
+                <span id="documentStats" class="badge muted">等待上传</span>
+              </div>
+              <div id="documentPages" class="document-pages empty-state">上传 PDF / Word / PPT 后显示页面缩略图</div>
+              <div class="watermark-tools">
+                <label class="checkbox-field">
+                  <input id="documentWatermarkEnabled" type="checkbox" />
+                  <span>去水印</span>
+                </label>
+                <div class="field-row">
+                  <label class="field">
+                    <span>区域预设</span>
+                    <select id="documentWatermarkPreset">
+                      <option value="bottom">页脚区域</option>
+                      <option value="topRight">右上角</option>
+                      <option value="center">居中水印</option>
+                      <option value="custom">自定义</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>修补强度</span>
+                    <select id="documentWatermarkStrength">
+                      <option value="soft">轻</option>
+                      <option value="medium" selected>中</option>
+                      <option value="strong">强</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="watermark-region-grid">
+                  <label class="field">
+                    <span>X%</span>
+                    <input id="documentWatermarkX" type="number" min="0" max="100" value="0" />
+                  </label>
+                  <label class="field">
+                    <span>Y%</span>
+                    <input id="documentWatermarkY" type="number" min="0" max="100" value="84" />
+                  </label>
+                  <label class="field">
+                    <span>宽%</span>
+                    <input id="documentWatermarkWidth" type="number" min="1" max="100" value="100" />
+                  </label>
+                  <label class="field">
+                    <span>高%</span>
+                    <input id="documentWatermarkHeight" type="number" min="1" max="100" value="12" />
+                  </label>
+                </div>
+                <p id="documentWatermarkStatus" class="helper-text">仅在生成页面图片时处理，适合固定位置浅色水印。</p>
+              </div>
+            </section>
+
+            <section class="panel document-export-panel">
+              <h3>导出结果</h3>
+              <div class="quality-details">
+                <div>
+                  <span>处理方式</span>
+                  <strong id="documentPipeline">PDF.js 本地渲染</strong>
+                </div>
+                <div>
+                  <span>选中页面</span>
+                  <strong id="selectedDocumentCount">0</strong>
+                </div>
+                <div>
+                  <span>导出状态</span>
+                  <strong id="documentStatus">未开始</strong>
+                </div>
+              </div>
+              <button id="downloadAllDocuments" class="secondary-action full" type="button" disabled>逐张下载</button>
+              <button id="saveDocumentsToFolder" class="secondary-action full" type="button" disabled>选择文件夹保存</button>
+            </section>
+          </div>
+
+          <section class="panel results-panel">
+            <div class="panel-heading">
+              <h3>页面图片</h3>
+              <span id="documentResultCount" class="badge muted">0 张</span>
+            </div>
+            <div id="documentResults" class="result-grid empty-state">生成后在这里查看和下载</div>
+          </section>
+        </section>
+
+        <section id="templatesView" class="view">
+          <section class="panel">
+            <div class="panel-heading">
+              <h3>模板库</h3>
+              <span id="templateCount" class="badge muted">0 个模板</span>
+            </div>
+            <div class="template-actions">
+              <label class="secondary-action file-action" for="templateLibraryInput">
+                <input id="templateLibraryInput" type="file" accept="image/*" multiple />
+                <span>上传模板</span>
+              </label>
+              <label class="secondary-action file-action" for="templateFolderInput">
+                <input id="templateFolderInput" type="file" accept="image/*" multiple webkitdirectory />
+                <span>导入文件夹</span>
+              </label>
+              <p id="templateLibraryStatus" class="helper-text">可批量导入本地图片模板</p>
+            </div>
+            <div id="templateList" class="template-list empty-state">上传封面模板后会显示在这里</div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script type="module">
+      import * as pdfjsLib from "./vendor/pdfjs/pdf.min.mjs";
+      globalThis.pdfjsLib = pdfjsLib;
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.mjs";
+      document.documentElement.dataset.pdfjsVersion = pdfjsLib.version || "local";
+    await import("./app.js?v=20260624-collage-fix");
+  </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+.env
+.env.local
+.env.*.local
+node_modules/
+.vercel/
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
